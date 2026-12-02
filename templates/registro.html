@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro - SOINU</title>
+  <script src="/static/js/dni.js"></script>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0a0a0a; --surface: #1a1a1a; --surface-hover: #252525;
+      --border: #333; --text: #fff; --text-secondary: #888;
+      --primary: #667eea; --primary-hover: #764ba2;
+      --danger: #f4212e; --success: #00ba7c;
+    }
+    [data-theme="light"] {
+      --bg: #f5f5f5; --surface: #ffffff; --surface-hover: #f0f0f0;
+      --border: #ddd; --text: #1a1a1a; --text-secondary: #666;
+      --primary: #4f46e5; --primary-hover: #4338ca;
+      --danger: #dc2626; --success: #059669;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; transition: background-color 0.3s, color 0.3s; }
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%); padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 1.5rem; color: white; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    nav a { color: white; text-decoration: none; padding: 8px 16px; border-radius: 8px; font-size: 0.95rem; }
+    nav a:hover { background: rgba(255,255,255,0.2); }
+    .btn-tema { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 1.2rem; }
+    main { max-width: 700px; margin: 0 auto; padding: 24px; }
+    .card { background: var(--surface); border-radius: 12px; padding: 20px; margin-bottom: 16px; border: 1px solid var(--border); }
+    .card h2 { color: var(--primary); margin-bottom: 16px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .form-group small { color: var(--text-secondary); font-size: 0.85rem; display: block; margin-top: 4px; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    button, .btn { padding: 10px 20px; border-radius: 8px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); }
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+    .alert-error { background: rgba(244,33,46,0.1); color: var(--danger); border: 1px solid var(--danger); }
+    .alert-success { background: rgba(0,186,124,0.1); color: var(--success); border: 1px solid var(--success); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎵 SOINU Festival</h1>
+    <nav>
+      <a href="/">🏠 Inicio</a>
+      <a href="/usuarios">👥 Usuarios</a>
+      <a href="/registro">📝 Registro</a>
+      <button class="btn-tema" onclick="cambiarTema()">🌙</button>
+    </nav>
+  </header>
+  <main>
+    <h2>📝 Registro de usuario</h2>
+
+    {% if error %}
+    <div class="alert alert-error">❌ {{ error }}</div>
+    {% endif %}
+
+    {% if success %}
+    <div class="alert alert-success">✅ {{ success }}</div>
+    {% endif %}
+
+    <div class="card">
+      <form id="form-registro" method="post" action="/registro">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="nombre">Nombre *</label>
+            <input type="text" id="nombre" name="nombre" required maxlength="50" placeholder="Tu nombre">
+          </div>
+          <div class="form-group">
+            <label for="apellidos">Apellidos *</label>
+            <input type="text" id="apellidos" name="apellidos" required maxlength="100" placeholder="Tus apellidos">
+          </div>
+        </div>
+        
+        <div class="form-group">
+          <label for="email">Email *</label>
+          <input type="email" id="email" name="email" required placeholder="tu@email.com">
+        </div>
+        
+        <div class="form-group">
+          <label for="password">Contraseña * (mín. 6 caracteres)</label>
+          <input type="password" id="password" name="password" required minlength="6" placeholder="Mínimo 6 caracteres">
+        </div>
+        
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="tipo_documento">Tipo de documento *</label>
+            <select id="tipo_documento" name="tipo_documento" required>
+              <option value="" disabled selected>Selecciona...</option>
+              <option value="DNI">🇪🇸 DNI (español)</option>
+              <option value="NIE">🇪🇸 NIE (español)</option>
+              <option value="PASAPORTE">🛂 Pasaporte</option>
+              <option value="OTRO">📄 Otro documento extranjero</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="numero_documento">Número de documento *</label>
+            <input type="text" id="numero_documento" name="numero_documento" required maxlength="20" placeholder="Ej: 12345678A">
+          </div>
+        </div>
+        
+        <div class="form-group" id="grupo-pais" style="display: none;">
+          <label for="pais_emisor">País emisor *</label>
+          <input type="text" id="pais_emisor" name="pais_emisor" placeholder="Ej: Francia, Alemania...">
+          <small>Solo obligatorio si el documento no es español (DNI/NIE)</small>
+        </div>
+        
+        <div style="display: flex; gap: 12px;">
+          <button type="submit" class="btn btn-primary">Registrarse</button>
+          <a href="/" class="btn btn-secondary">Cancelar</a>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    // Mostrar/ocultar campo país
+    document.getElementById('tipo_documento').addEventListener('change', function() {
+      const esEspanol = this.value === 'DNI' || this.value === 'NIE';
+      document.getElementById('grupo-pais').style.display = esEspanol ? 'none' : 'block';
+      document.getElementById('pais_emisor').required = !esEspanol;
+    });
+
+    // Modo oscuro/claro
+    function cambiarTema() {
+      const html = document.documentElement;
+      const actual = html.getAttribute('data-theme') || 'dark';
+      const nuevo = actual === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', nuevo);
+      localStorage.setItem('soinu-tema', nuevo);
+      document.querySelector('.btn-tema').textContent = nuevo === 'dark' ? '🌙' : '☀️';
+    }
+    (function() {
+      const t = localStorage.getItem('soinu-tema');
+      if (t) {
+        document.documentElement.setAttribute('data-theme', t);
+        const btn = document.querySelector('.btn-tema');
+        if (btn) btn.textContent = t === 'dark' ? '🌙' : '☀️';
+      }
+    })();
+  </script>
+</body>
+</html>

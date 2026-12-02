@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block titulo %}Comprar entrada - SOINU{% endblock %}
+{% block contenido %}
+
+<h2>🎟️ Comprar entrada</h2>
+
+{% if error %}
+<div class="alert alert-error">❌ {{ error }}</div>
+{% endif %}
+
+{% if success %}
+<div class="alert alert-success">✅ {{ success }}</div>
+{% endif %}
+
+{% if festival %}
+<div class="card">
+  <h2>{{ festival.nombre }}</h2>
+  <p style="color: var(--text-secondary); margin-bottom: 16px;">
+    📅 {{ festival.fecha[:16].replace('T', ' ') }} · 📍 {{ festival.lugar }}
+  </p>
+  
+  {% set disponibles = festival.aforo - festival.entradas_vendidas %}
+  {% if disponibles > 0 %}
+    <p style="margin-bottom: 16px;"><span class="badge badge-nie">✅ {{ disponibles }} entradas disponibles</span></p>
+    
+    <form method="post" action="/comprar/{{ festival.id }}">
+      <div class="form-group">
+        <label>Tipo de entrada *</label>
+        <select name="tipo_entrada" required>
+          <option value="GENERAL">🎫 General - 30€</option>
+          <option value="VIP">⭐ VIP - 75€</option>
+          <option value="INFANTIL">👶 Infantil - 15€</option>
+        </select>
+      </div>
+      
+      <div class="form-group">
+        <label>¿Para quién es la entrada?</label>
+        <div style="display: flex; gap: 24px; margin-bottom: 12px;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="radio" name="tipo_comprador" value="yo" checked onchange="toggleComprador()">
+            Para mí
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="radio" name="tipo_comprador" value="otro" onchange="toggleComprador()">
+            Para otra persona
+          </label>
+        </div>
+      </div>
+      
+      <div id="datos-otro" style="display: none;">
+        <h3 style="margin-bottom: 12px;">Datos del asistente</h3>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Nombre *</label>
+            <input type="text" name="asistente_nombre" id="asistente_nombre">
+          </div>
+          <div class="form-group">
+            <label>Apellidos *</label>
+            <input type="text" name="asistente_apellidos" id="asistente_apellidos">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>País *</label>
+          <input type="text" name="asistente_pais" id="asistente_pais" placeholder="Ej: Francia">
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Tipo de documento *</label>
+            <select name="asistente_tipo_doc" id="asistente_tipo_doc" onchange="togglePaisAsistente()">
+              <option value="DNI">🇪🇸 DNI</option>
+              <option value="NIE">🇪🇸 NIE</option>
+              <option value="PASAPORTE">🛂 Pasaporte</option>
+              <option value="OTRO">📄 Otro</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Número de documento *</label>
+            <input type="text" name="asistente_numero_doc" id="asistente_numero_doc">
+          </div>
+        </div>
+        <div class="form-group" id="grupo-pais-asistente" style="display: none;">
+          <label>País emisor *</label>
+          <input type="text" name="asistente_pais_emisor" id="asistente_pais_emisor">
+        </div>
+      </div>
+      
+      <button type="submit" class="btn btn-primary">🎟️ Confirmar compra</button>
+    </form>
+  {% else %}
+    <div class="alert alert-error">🚫 Evento agotado</div>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  <p style="text-align: center; color: var(--text-secondary);">No hay festivales disponibles.</p>
+</div>
+{% endif %}
+
+<script>
+function toggleComprador() {
+    const esOtro = document.querySelector('input[name="tipo_comprador"]:checked').value === 'otro';
+    document.getElementById('datos-otro').style.display = esOtro ? 'block' : 'none';
+    ['asistente_nombre', 'asistente_apellidos', 'asistente_pais', 'asistente_tipo_doc', 'asistente_numero_doc'].forEach(id => {
+        document.getElementById(id).required = esOtro;
+    });
+}
+function togglePaisAsistente() {
+    const tipo = document.getElementById('asistente_tipo_doc').value;
+    document.getElementById('grupo-pais-asistente').style.display = (tipo === 'DNI' || tipo === 'NIE') ? 'none' : 'block';
+    document.getElementById('asistente_pais_emisor').required = !(tipo === 'DNI' || tipo === 'NIE');
+}
+</script>
+
+{% endblock %}

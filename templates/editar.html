@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titulo %}Editar {{ usuario.nombre }} - SOINU{% endblock %}
+{% block contenido %}
+
+<h2>✏️ Editar usuario</h2>
+
+{% if error %}
+<div class="alert alert-error">❌ {{ error }}</div>
+{% endif %}
+
+<div class="card">
+  <form id="form-editar" method="post" action="/usuarios/{{ usuario.id }}/editar">
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="nombre">Nombre *</label>
+        <input type="text" id="nombre" name="nombre" value="{{ usuario.nombre }}" required>
+      </div>
+      <div class="form-group">
+        <label for="apellidos">Apellidos *</label>
+        <input type="text" id="apellidos" name="apellidos" value="{{ usuario.apellidos }}" required>
+      </div>
+    </div>
+    
+    <div class="form-group">
+      <label for="email">Email *</label>
+      <input type="email" id="email" name="email" value="{{ usuario.email }}" required>
+    </div>
+    
+    <div class="form-group">
+      <label for="password">Nueva contraseña (dejar vacío para no cambiar)</label>
+      <input type="password" id="password" name="password" minlength="6" placeholder="Mínimo 6 caracteres">
+    </div>
+    
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="tipo_documento">Tipo de documento *</label>
+        <select id="tipo_documento" name="tipo_documento" required>
+          <option value="DNI" {% if usuario.tipo_documento == 'DNI' %}selected{% endif %}>🇪🇸 DNI</option>
+          <option value="NIE" {% if usuario.tipo_documento == 'NIE' %}selected{% endif %}>🇪🇸 NIE</option>
+          <option value="PASAPORTE" {% if usuario.tipo_documento == 'PASAPORTE' %}selected{% endif %}>🛂 Pasaporte</option>
+          <option value="OTRO" {% if usuario.tipo_documento == 'OTRO' %}selected{% endif %}>📄 Otro</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="numero_documento">Número de documento *</label>
+        <input type="text" id="numero_documento" name="numero_documento" value="{{ usuario.numero_documento }}" required>
+      </div>
+    </div>
+    
+    <div class="form-group" id="grupo-pais" {% if usuario.tipo_documento in ['DNI', 'NIE'] %}style="display: none;"{% endif %}>
+      <label for="pais_emisor">País emisor *</label>
+      <input type="text" id="pais_emisor" name="pais_emisor" value="{{ usuario.pais_emisor }}">
+    </div>
+    
+    <div style="display: flex; gap: 12px;">
+      <button type="submit" class="btn btn-primary">💾 Guardar cambios</button>
+      <a href="/usuarios" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

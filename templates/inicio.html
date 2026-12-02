@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio - SOINU{% endblock %}
+{% block contenido %}
+
+<h2>🎵 Festivales disponibles</h2>
+
+<div class="stats">
+  <div class="stat-card">
+    <div class="numero">{{ festivales|length }}</div>
+    <div class="etiqueta">Festivales</div>
+  </div>
+  <div class="stat-card">
+    <div class="numero">{{ usuarios_count }}</div>
+    <div class="etiqueta">Usuarios</div>
+  </div>
+  <div class="stat-card">
+    <div class="numero">{{ entradas_count }}</div>
+    <div class="etiqueta">Entradas vendidas</div>
+  </div>
+</div>
+
+{% if festivales %}
+  {% for f in festivales %}
+  <div class="card">
+    <h2>{{ f.nombre }}</h2>
+    <p style="color: var(--text-secondary); margin-bottom: 12px;">
+      📅 {{ f.fecha[:16].replace('T', ' ') }} · 📍 {{ f.lugar }}
+    </p>
+    <p>
+      {% set disponibles = f.aforo - f.entradas_vendidas %}
+      {% if disponibles > 0 %}
+        <span class="badge badge-nie">✅ {{ disponibles }} / {{ f.aforo }} entradas disponibles</span>
+      {% else %}
+        <span class="badge badge-dni">🚫 AGOTADO</span>
+      {% endif %}
+    </p>
+    <div style="margin-top: 16px;">
+      <a href="/comprar/{{ f.id }}" class="btn btn-primary">🎟️ Comprar entrada</a>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="card">
+    <p style="text-align: center; color: var(--text-secondary);">No hay festivales disponibles.</p>
+  </div>
+{% endif %}
+
+{% endblock %}
