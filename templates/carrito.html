@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Carrito - SOINU{% endblock %}
+{% block contenido %}
+<div class="card">
+  <h2>🛒 Carrito de compra</h2>
+  {% if session.get('carrito_cantidad', 0) > 0 %}
+    <p>Tienes <strong>{{ session.carrito_cantidad }}</strong> entrada(s) en el carrito.</p>
+    <button class="btn-primary">Finalizar compra</button>
+  {% else %}
+    <p>Tu carrito está vacío. <a href="/" style="color: var(--primary);">Ver festivales</a></p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -6,6 +6,7 @@
   <title>{% block titulo %}SOINU{% endblock %}</title>
   <script src="/static/js/dni.js"></script>
   <style>
+    /* ============ VARIABLES DE TEMA ============ */
     :root, [data-theme="dark"] {
       --bg: #0a0a0a; --surface: #1a1a1a; --surface-hover: #252525;
       --border: #333; --text: #fff; --text-secondary: #888;
@@ -18,54 +19,146 @@
       --primary: #4f46e5; --primary-hover: #4338ca;
       --danger: #dc2626; --success: #059669;
     }
+
+    /* ============ RESET Y BASE ============ */
     * { margin: 0; padding: 0; box-sizing: border-box; transition: background-color 0.3s, color 0.3s; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
-    
-    header { 
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%); 
-      padding: 16px 24px; 
-      display: flex; 
-      justify-content: space-between; 
+
+    /* ============ HEADER / NAVBAR ============ */
+    header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
     }
-    header h1 { font-size: 1.5rem; color: white; }
-    nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    nav a { color: white; text-decoration: none; padding: 8px 16px; border-radius: 8px; transition: background 0.2s; font-size: 0.95rem; }
-    nav a:hover { background: rgba(255,255,255,0.2); }
-    nav a.activo { background: rgba(255,255,255,0.3); font-weight: 600; }
-    
-    .btn-tema {
-      background: rgba(255,255,255,0.2);
-      border: 1px solid rgba(255,255,255,0.3);
+
+    /* Logo izquierdo */
+    .navbar-logo {
+      display: flex;
+      align-items: center;
+      text-decoration: none;
+      transition: transform 0.2s ease;
+    }
+    .navbar-logo:hover { transform: scale(1.05); }
+    .navbar-logo img {
+      height: 45px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    /* Mostrar/ocultar logo según tema */
+    [data-theme="dark"] .logo-light { display: none; }
+    [data-theme="dark"] .logo-dark  { display: block; }
+    [data-theme="light"] .logo-light { display: block; }
+    [data-theme="light"] .logo-dark  { display: none; }
+
+    /* Acciones derecha */
+    .navbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-icon {
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
       color: white;
-      padding: 8px 12px;
-      border-radius: 8px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
-      font-size: 1.2rem;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      position: relative;
     }
-    .btn-tema:hover { background: rgba(255,255,255,0.3); }
-    
+    .btn-icon:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: translateY(-2px);
+    }
+    .btn-icon svg { stroke: white; }
+
+    /* Badge del carrito */
+    .badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      background: #ff4757;
+      color: white;
+      font-size: 11px;
+      font-weight: bold;
+      min-width: 18px;
+      height: 18px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+      border: 2px solid #764ba2;
+    }
+
+    /* Dropdown de usuario */
+    .dropdown { position: relative; }
+    .dropdown-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      min-width: 180px;
+      overflow: hidden;
+      z-index: 1001;
+    }
+    [data-theme="dark"] .dropdown-menu { background: #1e1e2e; }
+    .dropdown:hover .dropdown-menu { display: block; }
+    .dropdown-menu a {
+      display: block;
+      padding: 10px 16px;
+      color: #333;
+      text-decoration: none;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+    [data-theme="dark"] .dropdown-menu a { color: #e0e0e0; }
+    .dropdown-menu a:hover { background: #f0f0f0; }
+    [data-theme="dark"] .dropdown-menu a:hover { background: #2a2a3e; }
+    .dropdown-menu a.logout {
+      color: #e74c3c;
+      border-top: 1px solid #eee;
+    }
+    [data-theme="dark"] .dropdown-menu a.logout { border-top-color: #3a3a4e; }
+
+    /* ============ CONTENIDO PRINCIPAL ============ */
     main { max-width: 1000px; margin: 0 auto; padding: 24px; }
-    
+
     .card { background: var(--surface); border-radius: 12px; padding: 20px; margin-bottom: 16px; border: 1px solid var(--border); }
     .card h2 { color: var(--primary); margin-bottom: 16px; font-size: 1.3rem; }
     .card h3 { color: var(--primary-hover); margin-bottom: 12px; }
-    
+
     .form-group { margin-bottom: 16px; }
     .form-group label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--text); }
     .form-group small { color: var(--text-secondary); font-size: 0.85rem; display: block; margin-top: 4px; }
-    input, select, textarea { 
-      width: 100%; padding: 10px 12px; border-radius: 8px; 
-      border: 1px solid var(--border); background: var(--bg); 
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg);
       color: var(--text); font-size: 1rem;
     }
     input:focus, select:focus { outline: none; border-color: var(--primary); }
-    
-    button, .btn { 
-      padding: 10px 20px; border-radius: 8px; border: none; 
-      font-size: 1rem; font-weight: 600; cursor: pointer; 
+
+    button, .btn {
+      padding: 10px 20px; border-radius: 8px; border: none;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
       transition: all 0.2s; text-decoration: none; display: inline-block;
     }
     .btn-primary { background: var(--primary); color: white; }
@@ -74,72 +167,133 @@
     .btn-danger:hover { opacity: 0.9; }
     .btn-secondary { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); }
     .btn-secondary:hover { background: var(--border); }
-    
+
     .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 0.95rem; }
     .alert-error { background: rgba(244,33,46,0.1); color: var(--danger); border: 1px solid var(--danger); }
     .alert-success { background: rgba(0,186,124,0.1); color: var(--success); border: 1px solid var(--success); }
     .alert-warning { background: rgba(255,212,0,0.1); color: #ffd400; border: 1px solid #ffd400; }
-    
+
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
     th { color: var(--primary); font-weight: 600; }
     tr:hover { background: var(--surface-hover); }
-    
+
     .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
-    
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; display: inline-block; }
+
+    .badge-doc { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; display: inline-block; }
     .badge-dni { background: #1d9bf0; color: white; }
     .badge-nie { background: var(--success); color: white; }
     .badge-pasaporte { background: #ffd400; color: black; }
     .badge-otro { background: var(--text-secondary); color: white; }
-    
+
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
-    
+
     .filtros-barra { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
     .filtros-barra input, .filtros-barra select { max-width: 250px; }
-    
+
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
     .stat-card { background: var(--surface); padding: 16px; border-radius: 12px; text-align: center; border: 1px solid var(--border); }
     .stat-card .numero { font-size: 1.8rem; font-weight: 700; color: var(--primary); }
     .stat-card .etiqueta { font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; }
+
+    /* Responsive navbar */
+    @media (max-width: 600px) {
+      header { padding: 10px 16px; }
+      .navbar-logo img { height: 35px; }
+      .btn-icon { width: 36px; height: 36px; }
+      .navbar-actions { gap: 8px; }
+    }
   </style>
 </head>
 <body>
+
+  <!-- ============ HEADER / NAVBAR ============ -->
   <header>
-    <h1>🎵 SOINU Festival</h1>
-    <nav>
-      <a href="/" class="{% if request.url.path == '/' %}activo{% endif %}">🏠 Inicio</a>
-      <a href="/usuarios" class="{% if request.url.path == '/usuarios' %}activo{% endif %}">👥 Usuarios</a>
-      <a href="/registro" class="{% if request.url.path == '/registro' %}activo{% endif %}">📝 Registro</a>
-      <button class="btn-tema" onclick="cambiarTema()" title="Cambiar tema">🌙</button>
-    </nav>
+    <!-- IZQUIERDA: Logo que vuelve al inicio -->
+    <a href="/" class="navbar-logo" title="Volver al inicio">
+      <img src="/static/img/logo-soinu-light.png" alt="SOINU Festival" class="logo-light">
+      <img src="/static/img/logo-soinu-dark.png" alt="SOINU Festival" class="logo-dark">
+    </a>
+
+    <!-- DERECHA: Usuario + Carrito + Tema -->
+    <div class="navbar-actions">
+      {% if session.get('usuario_id') %}
+        <!-- Usuario logueado con dropdown -->
+        <div class="dropdown">
+          <button class="btn-icon" title="Mi cuenta">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </button>
+          <div class="dropdown-menu">
+            <a href="/perfil">{{ session.get('usuario_nombre', 'Mi perfil') }}</a>
+            <a href="/mis-entradas">Mis entradas</a>
+            <a href="/cerrar-sesion" class="logout">Cerrar sesión</a>
+          </div>
+        </div>
+      {% else %}
+        <!-- Sin loguear: botón de login -->
+        <a href="/login" class="btn-icon" title="Iniciar sesión">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </a>
+      {% endif %}
+
+      <!-- Carrito de la compra -->
+      <a href="/carrito" class="btn-icon" title="Carrito">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9" cy="21" r="1"/>
+          <circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        {% if session.get('carrito_cantidad', 0) > 0 %}
+          <span class="badge">{{ session.get('carrito_cantidad') }}</span>
+        {% endif %}
+      </a>
+
+      <!-- Botón cambiar tema -->
+      <button class="btn-icon" onclick="cambiarTema()" title="Cambiar tema" id="btn-tema">
+        <span id="icono-tema">🌙</span>
+      </button>
+    </div>
   </header>
+
+  <!-- ============ CONTENIDO ============ -->
   <main>
     {% block contenido %}{% endblock %}
   </main>
-  
+
+  <!-- ============ SCRIPTS ============ -->
   <script>
+    // ===== CAMBIO DE TEMA =====
     function cambiarTema() {
       const html = document.documentElement;
       const actual = html.getAttribute('data-theme') || 'dark';
       const nuevo = actual === 'dark' ? 'light' : 'dark';
       html.setAttribute('data-theme', nuevo);
       localStorage.setItem('soinu-tema', nuevo);
-      
-      const btn = document.querySelector('.btn-tema');
-      if (btn) btn.textContent = nuevo === 'dark' ? '🌙' : '☀️';
+      actualizarIconoTema(nuevo);
     }
-    
-    // Cargar tema guardado
+
+    function actualizarIconoTema(tema) {
+      const icono = document.getElementById('icono-tema');
+      if (icono) icono.textContent = tema === 'dark' ? '🌙' : '☀️';
+    }
+
+    // Cargar tema guardado al iniciar
     (function() {
       const temaGuardado = localStorage.getItem('soinu-tema');
       if (temaGuardado) {
         document.documentElement.setAttribute('data-theme', temaGuardado);
-        const btn = document.querySelector('.btn-tema');
-        if (btn) btn.textContent = temaGuardado === 'dark' ? '🌙' : '☀️';
+        actualizarIconoTema(temaGuardado);
       }
     })();
   </script>
+
+  {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Mis Entradas - SOINU{% endblock %}
+{% block contenido %}
+<div class="card">
+  <h2>🎟️ Mis Entradas</h2>
+  {% if entradas %}
+    <table>
+      <thead>
+        <tr><th>Festival</th><th>Tipo</th><th>Precio</th><th>Estado</th><th>Fecha</th></tr>
+      </thead>
+      <tbody>
+        {% for e in entradas %}
+        <tr>
+          <td>{{ e.festival_nombre }}</td>
+          <td>{{ e.tipo }}</td>
+          <td>{{ e.precio }}€</td>
+          <td>{{ e.estado }}</td>
+          <td>{{ e.fecha_compra }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Aún no tienes entradas. <a href="/" style="color: var(--primary);">Ver festivales</a></p>
+  {% endif %}
+</div>
+{% endblock %}

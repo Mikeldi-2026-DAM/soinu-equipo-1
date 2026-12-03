@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Mi Perfil - SOINU{% endblock %}
+{% block contenido %}
+<div class="card">
+  <h2>👤 Mi Perfil</h2>
+  {% if usuario %}
+    <p><strong>Nombre:</strong> {{ usuario.nombre }} {{ usuario.apellidos }}</p>
+    <p><strong>Email:</strong> {{ usuario.email }}</p>
+    <p><strong>Documento:</strong> {{ usuario.tipo_documento }} - {{ usuario.numero_documento }}</p>
+    <p><strong>Fecha de registro:</strong> {{ usuario.fecha_registro }}</p>
+  {% endif %}
+</div>
+{% endblock %}
