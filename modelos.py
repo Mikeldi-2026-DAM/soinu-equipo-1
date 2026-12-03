@@ -2,10 +2,10 @@ import sqlite3
 import re
 import hashlib
 import secrets
-from dataclasses import dataclass, field
+import unicodedata
 from datetime import datetime
 from enum import Enum
-from typing import List, Optional
+from typing import List, Optional, Dict
 
 # ============ ENUMS ============
 class TipoDocumento(Enum):
@@ -65,11 +65,11 @@ class ValidadorDocumento:
         """Valida según el tipo de documento."""
         if tipo == 'DNI':
             return ValidadorDocumento.validar_dni(numero)
-        elif tipo == 'NIE':
+        if tipo == 'NIE':
             return ValidadorDocumento.validar_nie(numero)
-        elif tipo == 'PASAPORTE':
+        if tipo == 'PASAPORTE':
             return ValidadorDocumento.validar_pasaporte(numero)
-        elif tipo == 'OTRO':
+        if tipo == 'OTRO':
             return ValidadorDocumento.validar_documento_extranjero(numero, pais)
         return False
     
@@ -77,11 +77,26 @@ class ValidadorDocumento:
     def validar_email(email: str) -> bool:
         return bool(re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$', email))
 
+# ============ UTILIDADES DE NORMALIZACIÓN ============
+def normalizar_texto(texto: str) -> str:
+    """Convierte a minúsculas, quita tildes, puntuación y espacios extra."""
+    texto = texto.lower().strip()
+    # Quitar tildes
+    texto = ''.join(
+        c for c in unicodedata.normalize('NFD', texto)
+        if unicodedata.category(c) != 'Mn'
+    )
+    # Quitar puntuación
+    texto = re.sub(r'[^\w\s]', '', texto)
+    # Colapsar espacios
+    texto = re.sub(r'\s+', ' ', texto)
+    return texto
+
 # ============ ALGORITMO DE LEVENSHTEIN (Damerau) ============
 def distancia_levenshtein(s1: str, s2: str) -> int:
     """Calcula la distancia de Damerau-Levenshtein entre dos cadenas."""
-    s1 = s1.lower().strip()
-    s2 = s2.lower().strip()
+    s1 = normalizar_texto(s1)
+    s2 = normalizar_texto(s2)
     
     if s1 == s2:
         return 0
@@ -108,25 +123,30 @@ def distancia_levenshtein(s1: str, s2: str) -> int:
                 matriz[i-1][j-1] + coste  # Sustituir
             )
             
-            # Transposición (Damerau)
+            # Transposición (Damerau) - CORREGIDO: siempre cuesta 1
             if i > 1 and j > 1 and s1[i-1] == s2[j-2] and s1[i-2] == s2[j-1]:
-                matriz[i][j] = min(matriz[i][j], matriz[i-2][j-2] + coste)
+                matriz[i][j] = min(matriz[i][j], matriz[i-2][j-2] + 1)
     
     return matriz[len(s1)][len(s2)]
 
 def similitud_porcentaje(s1: str, s2: str) -> float:
     """Devuelve el % de similitud entre 0 y 100."""
-    distancia = distancia_levenshtein(s1, s2)
-    longitud_max = max(len(s1), len(s2))
+    s1_norm = normalizar_texto(s1)
+    s2_norm = normalizar_texto(s2)
+    distancia = distancia_levenshtein(s1_norm, s2_norm)
+    longitud_max = max(len(s1_norm), len(s2_norm))
     if longitud_max == 0:
         return 100.0
     return round((1 - distancia / longitud_max) * 100, 2)
 
 # ============ SIMILITUD DE JACCARD ============
 def similitud_jaccard(texto1: str, texto2: str) -> float:
-    """Calcula la similitud de Jaccard entre dos textos (por palabras)."""
-    palabras1 = set(texto1.lower().strip().split())
-    palabras2 = set(texto2.lower().strip().split())
+    """Calcula la similitud de Jaccard entre dos textos (por palabras).
+    Devuelve un valor entre 0 y 100.
+    Nota: si ambos textos están vacíos, devuelve 0 (no 1) por conveniencia
+    en el contexto de detección de duplicados."""
+    palabras1 = set(normalizar_texto(texto1).split())
+    palabras2 = set(normalizar_texto(texto2).split())
     
     if not palabras1 or not palabras2:
         return 0.0
@@ -134,32 +154,31 @@ def similitud_jaccard(texto1: str, texto2: str) -> float:
     interseccion = palabras1 & palabras2
     union = palabras1 | palabras2
     
-    if not union:
-        return 0.0
-    
     return round(len(interseccion) / len(union) * 100, 2)
 
-def es_nombre_duplicado(nombre: str, apellidos: str, nombres_existentes: list, umbral_jaccard: float = 60.0) -> Optional[dict]:
+def es_nombre_duplicado(
+    nombre: str,
+    apellidos: str,
+    nombres_existentes: List[Dict],
+    umbral_jaccard: float = 60.0,
+    umbral_levenshtein: float = 85.0
+) -> Optional[dict]:
     """
-    Comprueba si un nombre+apellidos es similar a los existentes usando Jaccard.
+    Comprueba si un nombre+apellidos es similar a los existentes usando Jaccard y Levenshtein.
     Retorna dict con info si es duplicado, None si no.
     """
-    nombre_completo = f"{nombre} {apellidos}".lower().strip()
+    nombre_completo = f"{nombre} {apellidos}"
     
     for existente in nombres_existentes:
-        existente_completo = f"{existente['nombre']} {existente['apellidos']}".lower().strip()
+        existente_completo = f"{existente['nombre']} {existente['apellidos']}"
         
-        # Jaccard por palabras
         jaccard = similitud_jaccard(nombre_completo, existente_completo)
-        
-        # Levenshtein por caracteres
         levenshtein = similitud_porcentaje(nombre_completo, existente_completo)
         
-        # Si cualquiera de las dos métricas supera el umbral
-        if jaccard >= umbral_jaccard or levenshtein >= 85:
+        if jaccard >= umbral_jaccard or levenshtein >= umbral_levenshtein:
             return {
                 "es_duplicado": True,
-                "similar_a": f"{existente['nombre']} {existente['apellidos']}",
+                "similar_a": existente_completo,
                 "jaccard": jaccard,
                 "levenshtein": levenshtein
             }
@@ -169,6 +188,11 @@ def es_nombre_duplicado(nombre: str, apellidos: str, nombres_existentes: list, u
 # ============ BASE DE DATOS SQLITE ============
 class BaseDatos:
     """Gestiona la base de datos SQLite de SOINU."""
+    
+    # Mapeo seguro de columnas para ORDER BY
+    COLUMNAS_ORDEN_USUARIOS = {
+        "nombre", "apellidos", "email", "fecha_registro", "tipo_documento"
+    }
     
     def __init__(self, db_path: str = "soinu.db"):
         self.db_path = db_path
@@ -185,7 +209,6 @@ class BaseDatos:
         conn = self._conectar()
         cursor = conn.cursor()
         
-        # Tabla de usuarios (con UNIQUE en email y numero_documento)
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS usuarios (
                 id TEXT PRIMARY KEY,
@@ -200,7 +223,6 @@ class BaseDatos:
             )
         """)
         
-        # Tabla de asistentes
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS asistentes (
                 id TEXT PRIMARY KEY,
@@ -215,7 +237,6 @@ class BaseDatos:
             )
         """)
         
-        # Tabla de festivales
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS festivales (
                 id TEXT PRIMARY KEY,
@@ -227,7 +248,6 @@ class BaseDatos:
             )
         """)
         
-        # Tabla de entradas
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS entradas (
                 id TEXT PRIMARY KEY,
@@ -262,23 +282,33 @@ class BaseDatos:
     
     # ============ USUARIOS ============
     def crear_usuario(self, usuario: dict) -> dict:
+        # Validación básica de claves requeridas
+        claves_requeridas = ['id', 'nombre', 'apellidos', 'email', 'password_hash',
+                             'tipo_documento', 'numero_documento', 'fecha_registro']
+        for clave in claves_requeridas:
+            if clave not in usuario:
+                raise ValueError(f"Falta el campo obligatorio: {clave}")
+        
         conn = self._conectar()
         cursor = conn.cursor()
         try:
             cursor.execute(
                 """INSERT INTO usuarios 
-                   (id, nombre, apellidos, email, password_hash, tipo_documento, numero_documento, pais_emisor, fecha_registro)
+                   (id, nombre, apellidos, email, password_hash, tipo_documento, 
+                    numero_documento, pais_emisor, fecha_registro)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (usuario['id'], usuario['nombre'], usuario['apellidos'], usuario['email'],
-                 usuario['password_hash'], usuario['tipo_documento'], usuario['numero_documento'],
-                 usuario['pais_emisor'], usuario['fecha_registro'])
+                (usuario['id'], usuario['nombre'], usuario['apellidos'],
+                 usuario['email'].lower(), usuario['password_hash'],
+                 usuario['tipo_documento'], usuario['numero_documento'].upper(),
+                 usuario.get('pais_emisor', 'España'), usuario['fecha_registro'])
             )
             conn.commit()
             return usuario
         except sqlite3.IntegrityError as e:
-            if 'UNIQUE constraint failed: usuarios.email' in str(e):
+            error_str = str(e)
+            if 'usuarios.email' in error_str:
                 raise ValueError("Ya existe un usuario con ese email")
-            elif 'UNIQUE constraint failed: usuarios.numero_documento' in str(e):
+            if 'usuarios.numero_documento' in error_str:
                 raise ValueError("Ya existe un usuario con ese número de documento")
             raise
         finally:
@@ -303,30 +333,34 @@ class BaseDatos:
     def obtener_usuario_por_documento(self, tipo: str, numero: str) -> Optional[dict]:
         conn = self._conectar()
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM usuarios WHERE tipo_documento = ? AND numero_documento = ?", 
-                        (tipo, numero.upper()))
+        cursor.execute(
+            "SELECT * FROM usuarios WHERE tipo_documento = ? AND numero_documento = ?",
+            (tipo, numero.upper())
+        )
         resultado = cursor.fetchone()
         conn.close()
         return dict(resultado) if resultado else None
     
     def listar_usuarios(self, orden: str = "nombre", busqueda: str = "") -> List[dict]:
+        # Validación segura de la columna de orden
+        if orden not in self.COLUMNAS_ORDEN_USUARIOS:
+            orden = "nombre"
+        
         conn = self._conectar()
         cursor = conn.cursor()
         
-        columnas_validas = {"nombre", "apellidos", "email", "fecha_registro", "tipo_documento"}
-        if orden not in columnas_validas:
-            orden = "nombre"
-        
         if busqueda:
-            busqueda = f"%{busqueda}%"
-            cursor.execute(
-                f"""SELECT * FROM usuarios 
-                    WHERE nombre LIKE ? OR apellidos LIKE ? OR email LIKE ? OR numero_documento LIKE ?
-                    ORDER BY {orden}""",
-                (busqueda, busqueda, busqueda, busqueda)
-            )
+            patron = f"%{busqueda}%"
+            # CORREGIDO: orden se pasa como literal validado, no como parámetro
+            query = f"""
+                SELECT * FROM usuarios 
+                WHERE nombre LIKE ? OR apellidos LIKE ? OR email LIKE ? OR numero_documento LIKE ?
+                ORDER BY {orden}
+            """
+            cursor.execute(query, (patron, patron, patron, patron))
         else:
-            cursor.execute(f"SELECT * FROM usuarios ORDER BY {orden}")
+            query = f"SELECT * FROM usuarios ORDER BY {orden}"
+            cursor.execute(query)
         
         resultados = [dict(row) for row in cursor.fetchall()]
         conn.close()
@@ -341,18 +375,20 @@ class BaseDatos:
                    SET nombre=?, apellidos=?, email=?, password_hash=?, 
                        tipo_documento=?, numero_documento=?, pais_emisor=?
                    WHERE id=?""",
-                (usuario['nombre'], usuario['apellidos'], usuario['email'],
-                 usuario['password_hash'], usuario['tipo_documento'],
-                 usuario['numero_documento'], usuario['pais_emisor'], usuario['id'])
+                (usuario['nombre'], usuario['apellidos'],
+                 usuario['email'].lower(), usuario['password_hash'],
+                 usuario['tipo_documento'], usuario['numero_documento'].upper(),
+                 usuario['pais_emisor'], usuario['id'])
             )
             if cursor.rowcount == 0:
                 raise ValueError("Usuario no encontrado")
             conn.commit()
             return usuario
         except sqlite3.IntegrityError as e:
-            if 'UNIQUE constraint failed: usuarios.email' in str(e):
+            error_str = str(e)
+            if 'usuarios.email' in error_str:
                 raise ValueError("Ya existe otro usuario con ese email")
-            elif 'UNIQUE constraint failed: usuarios.numero_documento' in str(e):
+            if 'usuarios.numero_documento' in error_str:
                 raise ValueError("Ya existe otro usuario con ese número de documento")
             raise
         finally:
@@ -369,19 +405,47 @@ class BaseDatos:
     
     # ============ ASISTENTES ============
     def crear_asistente(self, asistente: dict) -> dict:
+        claves_requeridas = ['id', 'nombre', 'apellidos', 'pais',
+                             'tipo_documento', 'numero_documento']
+        for clave in claves_requeridas:
+            if clave not in asistente:
+                raise ValueError(f"Falta el campo obligatorio: {clave}")
+        
         conn = self._conectar()
         cursor = conn.cursor()
         cursor.execute(
             """INSERT INTO asistentes 
-               (id, nombre, apellidos, pais, tipo_documento, numero_documento, pais_emisor, usuario_id)
+               (id, nombre, apellidos, pais, tipo_documento, numero_documento, 
+                pais_emisor, usuario_id)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (asistente['id'], asistente['nombre'], asistente['apellidos'], asistente['pais'],
-             asistente['tipo_documento'], asistente['numero_documento'], asistente['pais_emisor'],
-             asistente.get('usuario_id'))
+            (asistente['id'], asistente['nombre'], asistente['apellidos'],
+             asistente['pais'], asistente['tipo_documento'],
+             asistente['numero_documento'].upper(),
+             asistente.get('pais_emisor', ''), asistente.get('usuario_id'))
         )
         conn.commit()
         conn.close()
         return asistente
+    
+    def listar_asistentes_por_usuario(self, usuario_id: str) -> List[dict]:
+        """Devuelve los asistentes asociados a un usuario."""
+        conn = self._conectar()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT * FROM asistentes WHERE usuario_id = ? ORDER BY apellidos, nombre",
+            (usuario_id,)
+        )
+        resultados = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return resultados
+    
+    def obtener_asistente(self, asistente_id: str) -> Optional[dict]:
+        conn = self._conectar()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM asistentes WHERE id = ?", (asistente_id,))
+        resultado = cursor.fetchone()
+        conn.close()
+        return dict(resultado) if resultado else None
     
     # ============ FESTIVALES ============
     def listar_festivales(self) -> List[dict]:
@@ -400,28 +464,48 @@ class BaseDatos:
         conn.close()
         return dict(resultado) if resultado else None
     
-    def incrementar_entradas_vendidas(self, festival_id: str):
-        conn = self._conectar()
-        cursor = conn.cursor()
-        cursor.execute("UPDATE festivales SET entradas_vendidas = entradas_vendidas + 1 WHERE id = ?", (festival_id,))
-        conn.commit()
-        conn.close()
-    
-    # ============ ENTRADAS ============
-    def crear_entrada(self, entrada: dict) -> dict:
+    def incrementar_entradas_vendidas(self, festival_id: str) -> bool:
         conn = self._conectar()
         cursor = conn.cursor()
         cursor.execute(
-            """INSERT INTO entradas 
-               (id, tipo, precio, usuario_comprador_id, asistente_id, festival_id, estado, fecha_compra)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (entrada['id'], entrada['tipo'], entrada['precio'],
-             entrada['usuario_comprador_id'], entrada.get('asistente_id'),
-             entrada['festival_id'], entrada['estado'], entrada['fecha_compra'])
+            "UPDATE festivales SET entradas_vendidas = entradas_vendidas + 1 WHERE id = ?",
+            (festival_id,)
         )
+        actualizado = cursor.rowcount > 0
         conn.commit()
         conn.close()
-        return entrada
+        return actualizado
+    
+    # ============ ENTRADAS ============
+    def crear_entrada(self, entrada: dict) -> dict:
+        claves_requeridas = ['id', 'tipo', 'precio', 'usuario_comprador_id',
+                             'festival_id', 'fecha_compra']
+        for clave in claves_requeridas:
+            if clave not in entrada:
+                raise ValueError(f"Falta el campo obligatorio: {clave}")
+        
+        conn = self._conectar()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """INSERT INTO entradas 
+                   (id, tipo, precio, usuario_comprador_id, asistente_id, 
+                    festival_id, estado, fecha_compra)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (entrada['id'], entrada['tipo'], entrada['precio'],
+                 entrada['usuario_comprador_id'], entrada.get('asistente_id'),
+                 entrada['festival_id'], entrada.get('estado', 'Vendida'),
+                 entrada['fecha_compra'])
+            )
+            # Incrementar contador del festival
+            cursor.execute(
+                "UPDATE festivales SET entradas_vendidas = entradas_vendidas + 1 WHERE id = ?",
+                (entrada['festival_id'],)
+            )
+            conn.commit()
+            return entrada
+        finally:
+            conn.close()
     
     def listar_entradas(self) -> List[dict]:
         conn = self._conectar()
@@ -435,23 +519,58 @@ class BaseDatos:
         resultados = [dict(row) for row in cursor.fetchall()]
         conn.close()
         return resultados
+    
+    def listar_entradas_por_usuario(self, usuario_id: str) -> List[dict]:
+        """Devuelve las entradas compradas por un usuario."""
+        conn = self._conectar()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT e.*, f.nombre as festival_nombre 
+            FROM entradas e 
+            LEFT JOIN festivales f ON e.festival_id = f.id
+            WHERE e.usuario_comprador_id = ?
+            ORDER BY e.fecha_compra DESC
+        """, (usuario_id,))
+        resultados = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return resultados
+    
+    def listar_entradas_por_festival(self, festival_id: str) -> List[dict]:
+        """Devuelve las entradas de un festival concreto."""
+        conn = self._conectar()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT e.*, u.nombre as comprador_nombre, u.apellidos as comprador_apellidos
+            FROM entradas e 
+            LEFT JOIN usuarios u ON e.usuario_comprador_id = u.id
+            WHERE e.festival_id = ?
+            ORDER BY e.fecha_compra DESC
+        """, (festival_id,))
+        resultados = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return resultados
 
 # ============ FUNCIONES AUXILIARES ============
 def generar_id() -> str:
     return secrets.token_hex(4)
 
 def hashear_password(password: str) -> str:
+    """Genera un hash seguro con salt usando SHA-256."""
     salt = secrets.token_hex(16)
-    hash = hashlib.sha256((salt + password).encode()).hexdigest()
-    return f"{salt}:{hash}"
+    # CORREGIDO: la variable ya no se llama 'hash' (palabra reservada)
+    hash_hex = hashlib.sha256((salt + password).encode()).hexdigest()
+    return f"{salt}:{hash_hex}"
 
 def verificar_password(password: str, password_hash: str) -> bool:
+    """Verifica una contraseña contra su hash almacenado."""
     try:
         salt, hash_guardado = password_hash.split(":")
         hash_nuevo = hashlib.sha256((salt + password).encode()).hexdigest()
-        return hash_nuevo == hash_guardado
-    except:
+        # Comparación segura contra ataques de timing
+        return secrets.compare_digest(hash_nuevo, hash_guardado)
+    except (ValueError, AttributeError):
+        # CORREGIDO: except específico, no captura todo
         return False
 
-# Instancia global de la base de datos
+# ============ INSTANCIA GLOBAL ============
 db = BaseDatos("soinu.db")
